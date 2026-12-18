@@ -8,103 +8,94 @@ namespace UserManagementApi.Services;
 
 public static class IdentitySeeder
 {
-    public static async Task SeedAsync(
-        IServiceProvider services)
+    public static async Task SeedAsync(IServiceProvider services)
     {
-        var roleManager =
-            services.GetRequiredService<
-                RoleManager<IdentityRole>>();
+        var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
+        var userManager = services.GetRequiredService<UserManager<User>>();
+        var config = services.GetRequiredService<IConfiguration>();
+        var logger = services.GetRequiredService<ILoggerFactory>()
+                             .CreateLogger("IdentitySeeder");
 
-        var userManager =
-            services.GetRequiredService<
-                UserManager<User>>();
-
-        var adminSettings =
-            services.GetRequiredService<
-                IOptions<SeedAdminSettings>>().Value;
-
-        // Create roles
+        // ---------------- roles ----------------
         string[] roles =
         {
             Roles.SuperAdmin,
             Roles.Admin,
             Roles.Teacher,
             Roles.Student,
-            Roles.Parent
+            Roles.Parent,
         };
 
         foreach (var role in roles)
         {
-            if (!await roleManager.RoleExistsAsync(role))
-            {
-                var roleResult =
-                    await roleManager.CreateAsync(
-                        new IdentityRole(role));
+            if (await roleManager.RoleExistsAsync(role)) continue;
 
-                if (!roleResult.Succeeded)
-                {
-                    throw new Exception(
-                        $"Failed to create role {role}: " +
-                        string.Join(
-                            ", ",
-                            roleResult.Errors.Select(
-                                x => x.Description)));
-                }
-            }
+            var roleResult = await roleManager.CreateAsync(new IdentityRole(role));
+            if (!roleResult.Succeeded)
+                throw new Exception($"Failed to create role {role}: " + Errors(roleResult));
         }
 
-        // Find admin
-        var admin =
-            await userManager.FindByEmailAsync(
-                adminSettings.Email);
+        // ---------------- super admins ----------------
+        // 1. The original one (SeedAdminSettings section).
+        var primary = services.GetRequiredService<IOptions<SeedAdminSettings>>().Value;
+        await EnsureSuperAdminAsync(userManager, logger, primary.Email, primary.FullName, primary.Password);
 
-        // Create admin if it doesn't exist
-        if (admin == null)
+        // 2. Any extra ones (AdditionalSuperAdmins list).
+        var extras = config.GetSection("AdditionalSuperAdmins").Get<List<SeedAdminSettings>>() ?? [];
+        foreach (var extra in extras)
         {
-            admin = new User
-            {
-                Id = Guid.NewGuid().ToString(),
-                UserName = adminSettings.Email,
-                Email = adminSettings.Email,
-                FullName = adminSettings.FullName,
-                EmailConfirmed = true
-            };
-
-            var result =
-                await userManager.CreateAsync(
-                    admin,
-                    adminSettings.Password);
-
-            if (!result.Succeeded)
-            {
-                throw new Exception(
-                    "Failed to create Super Admin: " +
-                    string.Join(
-                        ", ",
-                        result.Errors.Select(
-                            x => x.Description)));
-            }
-        }
-
-        // Make sure admin has Admin role
-        if (!await userManager.IsInRoleAsync(
-                admin,
-                Roles.SuperAdmin))
-        {
-            var result =
-                await userManager.AddToRoleAsync(
-                    admin,
-                    Roles.SuperAdmin);
-
-            if (!result.Succeeded)
-            {
-                throw new Exception(
-                    "Failed to assign Admin role: " +
-                    string.Join(
-                        ", ",
-                        result.Errors.Select(
-                            x => x.Description)));
-            }
+            await EnsureSuperAdminAsync(userManager, logger, extra.Email, extra.FullName, extra.Password);
         }
     }
+
+    /// Creates the account if it doesn't exist and makes sure it is a
+    /// SuperAdmin. An existing account's password is never changed.
+    private static async Task EnsureSuperAdminAsync(
+        UserManager<User> userManager,
+        ILogger logger,
+        string? email,
+        string? fullName,
+        string? password)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return;
+        email = email.Trim();
+
+        var user = await userManager.FindByEmailAsync(email);
+
+        if (user == null)
+        {
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                logger.LogWarning("SEED: skipped super admin {Email}: no password set", email);
+                return;
+            }
+
+            user = new User
+            {
+                Id = Guid.NewGuid().ToString(),
+                UserName = email,
+                Email = email,
+                FullName = string.IsNullOrWhiteSpace(fullName) ? "Super Admin" : fullName.Trim(),
+                EmailConfirmed = true,
+            };
+
+            var created = await userManager.CreateAsync(user, password);
+            if (!created.Succeeded)
+                throw new Exception($"Failed to create super admin {email}: " + Errors(created));
+
+            logger.LogInformation("SEED: created super admin {Email}", email);
+        }
+
+        if (!await userManager.IsInRoleAsync(user, Roles.SuperAdmin))
+        {
+            var added = await userManager.AddToRoleAsync(user, Roles.SuperAdmin);
+            if (!added.Succeeded)
+                throw new Exception($"Failed to make {email} a super admin: " + Errors(added));
+
+            logger.LogInformation("SEED: {Email} is now a super admin", email);
+        }
+    }
+
+    private static string Errors(IdentityResult result) =>
+        string.Join(", ", result.Errors.Select(e => e.Description));
 }
