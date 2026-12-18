@@ -2,12 +2,12 @@ using Resend;
 
 namespace UserManagementApi.Services;
 
-public interface IEmailService
+public interface SendEmailService
 {
     Task SendEmailAsync(string to, string subject, string htmlContent);
 }
 
-public class EmailService(IResend resend, IConfiguration configuration, ILogger<EmailService> logger) : IEmailService
+public class EmailService(IResend resend, IConfiguration configuration, ILogger<EmailService> logger) : SendEmailService
 {
     private readonly IResend _resend = resend;
     private readonly IConfiguration _configuration = configuration;

@@ -113,7 +113,7 @@ builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<RolesService>();
 builder.Services.AddScoped<UserService>();
-builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddScoped<SendEmailService, EmailService>();
 builder.Services.AddScoped<ICurrentUserService, UserService>();
 builder.Services.AddScoped<IStudentService, StudentService>();
 builder.Services.AddScoped<ITeacherService, TeacherService>();
@@ -191,6 +191,9 @@ builder.Services.Configure<SeedAdminSettings>(
 // ---- Announcements ---------------------------------------------------
 builder.Services.AddScoped<IPushNotificationService, FcmPushNotificationService>();
 builder.Services.AddScoped<IAnnouncementService, AnnouncementService>();
+// Email (Resend) + admin password reset
+builder.Services.AddHttpClient<IEmailService, ResendEmailService>();
+builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
  
 
 var app = builder.Build();

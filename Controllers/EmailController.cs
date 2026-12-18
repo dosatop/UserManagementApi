@@ -10,10 +10,10 @@ namespace UserManagementApi.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 public class EmailController(
-    IEmailService emailService
+    SendEmailService emailService
    ) : ControllerBase
 {
-    private readonly IEmailService _emailService = emailService;
+    private readonly SendEmailService _emailService = emailService;
 
     [HttpPost("send")]
     public async Task<IActionResult> SendEmail([FromBody] EmailRequest request)
