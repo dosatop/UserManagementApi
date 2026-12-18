@@ -192,7 +192,8 @@ builder.Services.Configure<SeedAdminSettings>(
 builder.Services.AddScoped<IPushNotificationService, FcmPushNotificationService>();
 builder.Services.AddScoped<IAnnouncementService, AnnouncementService>();
 // Email (Resend) + admin password reset
-builder.Services.AddHttpClient<IEmailService, ResendEmailService>();
+// builder.Services.AddHttpClient<IEmailService, ResendEmailService>();
+builder.Services.AddScoped<IEmailService, GmailSmtpEmailService>();
 builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
  
 
