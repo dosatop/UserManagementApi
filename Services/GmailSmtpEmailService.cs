@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
@@ -57,7 +58,7 @@ public class GmailSmtpEmailService(ILogger<GmailSmtpEmailService> logger) : IEma
 
             await client.ConnectAsync(host, port, security, ct);
             await client.AuthenticateAsync(user, password, ct);
-            await client.SendAsync(message, ct);
+            await client.SendAsync(FormatOptions.Default, message, ct);
             await client.DisconnectAsync(true, ct);
 
             _logger.LogInformation("SMTP: sent '{Subject}' to {To}", subject, to);
