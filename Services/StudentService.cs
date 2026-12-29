@@ -971,11 +971,22 @@ public class StudentService : IStudentService
         student.User.FullName =
             request.FullName.Trim();
 
+        // New address: verify again
+        if (!string.Equals(student.User.Email, email, StringComparison.OrdinalIgnoreCase))
+            student.User.EmailConfirmed = false;
+
+        // Login looks up the normalized values, so keep them in step
         student.User.Email =
             email;
 
+        student.User.NormalizedEmail =
+            email.ToUpperInvariant();
+
         student.User.UserName =
             email;
+
+        student.User.NormalizedUserName =
+            email.ToUpperInvariant();
 
         student.User.PhoneNumber =
             string.IsNullOrWhiteSpace(request.PhoneNumber)

@@ -662,7 +662,7 @@ public partial class SuperAdminService(
         {
             UserName = email,
             Email = email,
-            EmailConfirmed = true,
+            EmailConfirmed = false, // the user verifies it with a code
             FullName = fullName.Trim(),
             PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber)
                 ? null

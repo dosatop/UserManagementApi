@@ -7,7 +7,8 @@ namespace UserManagementApi.Services;
 // ====================================================================
 // RESEND EMAIL SERVICE
 // ====================================================================
-// Environment variables (Render → Environment):
+// Settings (environment variables on Render, or dotnet user-secrets locally):
+//   EMAIL_PROVIDER   resend                (turns this service on)
 //   RESEND_API_KEY   re_xxxxxxxx           (from resend.com → API Keys)
 //   RESEND_FROM      Smart School <no-reply@yourdomain.com>
 //
@@ -15,18 +16,18 @@ namespace UserManagementApi.Services;
 // "onboarding@resend.dev", and it can only email YOUR OWN Resend
 // account address. Verify a domain to email real users.
 //
-// Register in Program.cs:
-//   builder.Services.AddHttpClient<IEmailService, ResendEmailService>();
+// Registered in Program.cs.
 
-public class ResendEmailService(HttpClient http, ILogger<ResendEmailService> logger) : IEmailService
+public class ResendEmailService(HttpClient http, IConfiguration configuration, ILogger<ResendEmailService> logger) : IEmailService
 {
     private readonly HttpClient _http = http;
+    private readonly IConfiguration _configuration = configuration;
     private readonly ILogger<ResendEmailService> _logger = logger;
 
     public async Task<string?> SendAsync(string to, string subject, string html, CancellationToken ct = default)
     {
-        var apiKey = Environment.GetEnvironmentVariable("RESEND_API_KEY");
-        var from = Environment.GetEnvironmentVariable("RESEND_FROM")
+        var apiKey = _configuration["RESEND_API_KEY"];
+        var from = _configuration["RESEND_FROM"]
                    ?? "Smart School <onboarding@resend.dev>";
 
         if (string.IsNullOrWhiteSpace(apiKey))

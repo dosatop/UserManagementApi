@@ -144,6 +144,7 @@ public class AuthService(
                 Id = user.Id,
                 FullName = user.FullName,
                 Email = user.Email!,
+                EmailVerified = user.EmailConfirmed,
                 PhoneNumber = user.PhoneNumber!,
                 Role = role!,
                 SchoolId = schoolId,
@@ -282,7 +283,7 @@ public class AuthService(
             {
                 UserName = email,         // login looks up by email
                 Email = email,
-                EmailConfirmed = true,    // created by the school
+                EmailConfirmed = false,   // the student verifies it with a code
                 FullName = fullName,
                 SchoolId = schoolId,
                 CreatedAt = DateTime.UtcNow

@@ -213,8 +213,16 @@ public class ParentService(
         }
 
         parent.User.FullName = fullName;
+
+        // New address: verify again
+        if (!string.Equals(parent.User.Email, email, StringComparison.OrdinalIgnoreCase))
+            parent.User.EmailConfirmed = false;
+
+        // Login looks up the normalized values, so keep them in step
         parent.User.Email = email;
+        parent.User.NormalizedEmail = email.ToUpperInvariant();
         parent.User.UserName = email;
+        parent.User.NormalizedUserName = email.ToUpperInvariant();
         parent.User.PhoneNumber = phoneNumber;
 
         await _context.SaveChangesAsync();

@@ -132,6 +132,7 @@ public class UserService(UserManager<User> userManager, IHttpContextAccessor htt
         {
             Id = user.Id,
             Email = user.Email,
+            EmailVerified = user.EmailConfirmed,
             FullName = user.FullName,
             PhoneNumber = user.PhoneNumber,
             UserName = user.UserName

@@ -7,7 +7,6 @@ using Microsoft.OpenApi;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
-using Resend;
 using UserManagementApi.Services.Interfaces;
 using UserManagementApi.Configuration;
 using Quartz;
@@ -70,6 +69,8 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 builder.Services.AddIdentity<User, IdentityRole>(options =>
 {
     options.User.RequireUniqueEmail = true;
+    // 6-digit codes instead of long link tokens for email verification
+    options.Tokens.EmailConfirmationTokenProvider = TokenOptions.DefaultEmailProvider;
 })
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddDefaultTokenProviders();
@@ -102,18 +103,10 @@ builder.Services
         };
     });
 
-builder.Services.AddOptions();
-builder.Services.Configure<ResendClientOptions>(
-    builder.Configuration.GetSection("Resend"));
-
-builder.Services.AddHttpClient<ResendClient>();
-builder.Services.AddTransient<IResend, ResendClient>();
-
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<RolesService>();
 builder.Services.AddScoped<UserService>();
-builder.Services.AddScoped<SendEmailService, EmailService>();
 builder.Services.AddScoped<ICurrentUserService, UserService>();
 builder.Services.AddScoped<IStudentService, StudentService>();
 builder.Services.AddScoped<ITeacherService, TeacherService>();
@@ -191,9 +184,15 @@ builder.Services.Configure<SeedAdminSettings>(
 // ---- Announcements ---------------------------------------------------
 builder.Services.AddScoped<IPushNotificationService, FcmPushNotificationService>();
 builder.Services.AddScoped<IAnnouncementService, AnnouncementService>();
-// Email (Resend) + admin password reset
-// builder.Services.AddHttpClient<IEmailService, ResendEmailService>();
-builder.Services.AddScoped<IEmailService, GmailSmtpEmailService>();
+// Email: Gmail SMTP by default. Set EMAIL_PROVIDER=resend to send over
+// HTTPS instead, for hosts that block outgoing SMTP ports.
+if (string.Equals(builder.Configuration["EMAIL_PROVIDER"], "resend", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddHttpClient<IEmailService, ResendEmailService>();
+else
+    builder.Services.AddScoped<IEmailService, GmailSmtpEmailService>();
+
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<IEmailVerificationService, EmailVerificationService>();
 builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
  
 

@@ -1,41 +1,32 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Routing.Tree;
+using UserManagementApi.DTOs.Auth.Roles;
 using UserManagementApi.Models.EmailModels;
-using UserManagementApi.Services;
+using UserManagementApi.Services.Interfaces;
 
 namespace UserManagementApi.Controllers;
 
-[Authorize]
+// Admins only: this sends any content to any address.
+[Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
 [ApiController]
 [Route("api/[controller]")]
 public class EmailController(
-    SendEmailService emailService
+    IEmailService emailService
    ) : ControllerBase
 {
-    private readonly SendEmailService _emailService = emailService;
+    private readonly IEmailService _emailService = emailService;
 
     [HttpPost("send")]
-    public async Task<IActionResult> SendEmail([FromBody] EmailRequest request)
+    public async Task<IActionResult> SendEmail([FromBody] EmailRequest request, CancellationToken ct)
     {
-        try
-        {
-            await _emailService.SendEmailAsync(
-                request.To,
-                request.Subject,
-                request.HtmlContent);
+        var error = await _emailService.SendAsync(
+            request.To,
+            request.Subject,
+            request.HtmlContent,
+            ct);
 
-            return Ok(new
-            {
-                message = "Email successfully sent"
-            });
-        }
-        catch (Exception)
-        {
-            return StatusCode(500, new
-            {
-                message = $"Unable to send email to {request.To}"
-            });
-        }
+        return error == null
+            ? Ok(new { message = "Email successfully sent" })
+            : StatusCode(503, new { message = error });
     }
 }

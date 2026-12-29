@@ -425,6 +425,7 @@ public partial class SuperAdminService
             // Email is also the username they sign in with.
             user.Email = normalizedEmail;
             user.UserName = normalizedEmail;
+            user.EmailConfirmed = false; // new address, verify again
         }
 
         user.FullName = fullName.Trim();

@@ -14,7 +14,7 @@ namespace UserManagementApi.Services;
 //
 // NuGet:  dotnet add package MailKit
 //
-// Environment variables (Render → Environment):
+// Settings (environment variables on Render, or dotnet user-secrets locally):
 //   SMTP_USER        yourname@gmail.com
 //   SMTP_PASSWORD    16-character Google App Password (not your normal
 //                    Gmail password; spaces are removed automatically)
@@ -25,29 +25,33 @@ namespace UserManagementApi.Services;
 // Register in Program.cs (instead of the Resend line):
 //   builder.Services.AddScoped<IEmailService, GmailSmtpEmailService>();
 
-public class GmailSmtpEmailService(ILogger<GmailSmtpEmailService> logger) : IEmailService
+public class GmailSmtpEmailService(IConfiguration configuration, ILogger<GmailSmtpEmailService> logger) : IEmailService
 {
+    private readonly IConfiguration _configuration = configuration;
     private readonly ILogger<GmailSmtpEmailService> _logger = logger;
 
     public async Task<string?> SendAsync(string to, string subject, string html, CancellationToken ct = default)
     {
-        var user = Environment.GetEnvironmentVariable("SMTP_USER")?.Trim();
-        var password = Environment.GetEnvironmentVariable("SMTP_PASSWORD")?.Replace(" ", "");
-        var fromName = Environment.GetEnvironmentVariable("SMTP_FROM_NAME") ?? "Smart School";
-        var host = Environment.GetEnvironmentVariable("SMTP_HOST") ?? "smtp.gmail.com";
-        var port = int.TryParse(Environment.GetEnvironmentVariable("SMTP_PORT"), out var p) ? p : 587;
+        var user = _configuration["SMTP_USER"]?.Trim();
+        var password = _configuration["SMTP_PASSWORD"]?.Replace(" ", "");
+        var fromName = _configuration["SMTP_FROM_NAME"] ?? "Smart School";
+        var host = _configuration["SMTP_HOST"] ?? "smtp.gmail.com";
+        var port = int.TryParse(_configuration["SMTP_PORT"], out var p) ? p : 587;
 
         if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(password))
             return "Email is not set up on the server (SMTP_USER / SMTP_PASSWORD missing).";
 
+        if (!MailboxAddress.TryParse(to, out var recipient))
+            return "The email address is not valid.";
+
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(fromName, user));
-        message.To.Add(MailboxAddress.Parse(to));
+        message.To.Add(recipient);
         message.Subject = subject;
         message.Body = new BodyBuilder
         {
             HtmlBody = html,
-            TextBody = "Your password has been reset. Open this email in an app that shows HTML to see your new password.",
+            TextBody = "Open this email in an app that shows HTML to read it.",
         }.ToMessageBody();
 
         using var client = new SmtpClient { Timeout = 15_000 };
