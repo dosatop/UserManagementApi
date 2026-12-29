@@ -184,12 +184,20 @@ builder.Services.Configure<SeedAdminSettings>(
 // ---- Announcements ---------------------------------------------------
 builder.Services.AddScoped<IPushNotificationService, FcmPushNotificationService>();
 builder.Services.AddScoped<IAnnouncementService, AnnouncementService>();
-// Email: Gmail SMTP by default. Set EMAIL_PROVIDER=resend to send over
-// HTTPS instead, for hosts that block outgoing SMTP ports.
-if (string.Equals(builder.Configuration["EMAIL_PROVIDER"], "resend", StringComparison.OrdinalIgnoreCase))
-    builder.Services.AddHttpClient<IEmailService, ResendEmailService>();
-else
-    builder.Services.AddScoped<IEmailService, GmailSmtpEmailService>();
+// Email: Gmail SMTP by default. Set EMAIL_PROVIDER to brevo or resend to
+// send over HTTPS instead, for hosts that block outgoing SMTP ports.
+switch (builder.Configuration["EMAIL_PROVIDER"]?.Trim().ToLowerInvariant())
+{
+    case "brevo":
+        builder.Services.AddHttpClient<IEmailService, BrevoEmailService>();
+        break;
+    case "resend":
+        builder.Services.AddHttpClient<IEmailService, ResendEmailService>();
+        break;
+    default:
+        builder.Services.AddScoped<IEmailService, GmailSmtpEmailService>();
+        break;
+}
 
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IEmailVerificationService, EmailVerificationService>();
