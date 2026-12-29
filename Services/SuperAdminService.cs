@@ -22,7 +22,8 @@ public partial class SuperAdminService(
     ApplicationDbContext context,
     UserManager<User> userManager,
     IUserManagementService userManagementService,
-    ISubjectService subjectService)
+    ISubjectService subjectService,
+    IPasswordResetService passwordResetService)
     : ISuperAdminService
 {
     private readonly ApplicationDbContext _context = context;
@@ -30,6 +31,7 @@ public partial class SuperAdminService(
     private readonly IUserManagementService _userManagementService =
         userManagementService;
     private readonly ISubjectService _subjectService = subjectService;
+    private readonly IPasswordResetService _passwordResetService = passwordResetService;
 
     // ================================================================
     // CREATE SCHOOL ADMIN

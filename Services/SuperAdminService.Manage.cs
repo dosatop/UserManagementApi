@@ -47,9 +47,13 @@ public partial class SuperAdminService
 
         if (error != null) return SuperAdminResult.Fail(error);
 
+        var (emailSent, emailError) = await EmailNewPasswordAsync(user, request.NewPassword);
+
         return SuperAdminResult.Ok(new
         {
             message = "Teacher updated successfully.",
+            emailSent,
+            emailError,
             teacher = new
             {
                 teacherId = teacher.Id,
@@ -186,9 +190,13 @@ public partial class SuperAdminService
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
 
+            var (emailSent, emailError) = await EmailNewPasswordAsync(user, request.NewPassword);
+
             return SuperAdminResult.Ok(new
             {
                 message = "Student updated successfully.",
+                emailSent,
+                emailError,
                 student = new
                 {
                     studentId = student.Id,
@@ -414,6 +422,16 @@ public partial class SuperAdminService
         string? phoneNumber,
         string? newPassword)
     {
+        // Check the password first, so a weak one changes nothing.
+        if (!string.IsNullOrEmpty(newPassword))
+        {
+            foreach (var validator in _userManager.PasswordValidators)
+            {
+                var check = await validator.ValidateAsync(_userManager, user, newPassword);
+                if (!check.Succeeded) return IdentityError(check);
+            }
+        }
+
         var normalizedEmail = email.Trim().ToLowerInvariant();
 
         if (!string.Equals(user.Email, normalizedEmail, StringComparison.OrdinalIgnoreCase))
@@ -447,9 +465,24 @@ public partial class SuperAdminService
 
             var added = await _userManager.AddPasswordAsync(user, newPassword);
             if (!added.Succeeded) return IdentityError(added);
+
+            // Unlock, and end saved logins made with the old password.
+            await _userManager.SetLockoutEndDateAsync(user, null);
+            await _userManager.ResetAccessFailedCountAsync(user);
+            await _context.RefreshTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync();
         }
 
         return null;
+    }
+
+    // Call after everything is saved. Does nothing if the password
+    // wasn't changed.
+    private async Task<(bool Sent, string? Error)> EmailNewPasswordAsync(User user, string? newPassword)
+    {
+        if (string.IsNullOrEmpty(newPassword)) return (false, null);
+
+        var error = await _passwordResetService.EmailPasswordAsync(user, newPassword, "the super admin");
+        return (error == null, error);
     }
 
     private async Task<string?> DeleteUserAsync(string userId)

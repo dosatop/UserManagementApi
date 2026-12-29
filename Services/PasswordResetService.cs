@@ -18,7 +18,7 @@ namespace UserManagementApi.Services;
 //   super admin through this endpoint.
 //
 // A strong temporary password is generated unless the admin types one.
-// It is emailed to the user (Resend) and also returned to the admin,
+// It is emailed to the user and also returned to the admin,
 // so they can hand it over if the email doesn't arrive.
 // Every saved login (refresh token) of that user is signed out.
 //
@@ -45,7 +45,7 @@ public class PasswordResetService(
         if (target == null) return PasswordResetResult.Fail("User not found.", 404);
 
         if (target.Id == caller.Id)
-            return PasswordResetResult.Fail("Use Change password to change your own password.");
+            return PasswordResetResult.Fail("You can't reset your own password here. Ask a super admin.");
 
         // ---------------- permissions ----------------
         var callerIsSuper = await _userManager.IsInRoleAsync(caller, Roles.SuperAdmin);
@@ -105,18 +105,8 @@ public class PasswordResetService(
 
         if (request.SendEmail)
         {
-            if (string.IsNullOrWhiteSpace(target.Email))
-            {
-                emailError = "This user has no email address.";
-            }
-            else
-            {
-                emailError = await _email.SendAsync(
-                    target.Email,
-                    "Your password has been reset",
-                    EmailHtml(target.FullName, target.Email, newPassword, caller.FullName));
-                emailSent = emailError == null;
-            }
+            emailError = await EmailPasswordAsync(target, newPassword, caller.FullName);
+            emailSent = emailError == null;
         }
 
         _logger.LogInformation("PASSWORD RESET: {Caller} reset {Target} (email sent: {Sent})",
@@ -131,6 +121,25 @@ public class PasswordResetService(
             emailSent,
             emailError,
         });
+    }
+
+    public async Task<string?> EmailPasswordAsync(User user, string newPassword, string? resetBy)
+    {
+        if (string.IsNullOrWhiteSpace(user.Email)) return "This user has no email address.";
+
+        try
+        {
+            return await _email.SendAsync(
+                user.Email,
+                "Your password has been reset",
+                EmailHtml(user.FullName, user.Email, newPassword, resetBy));
+        }
+        catch (Exception ex)
+        {
+            // The password is already saved, so report this instead of failing.
+            _logger.LogWarning(ex, "PASSWORD RESET: could not email {Target}", user.Email);
+            return "The email could not be sent.";
+        }
     }
 
     // ================================================================
@@ -214,8 +223,8 @@ public class PasswordResetService(
               <tr><td style="color:#6B7280">Password</td>
                   <td><b style="font-family:monospace;font-size:18px;letter-spacing:1px">{p}</b></td></tr>
             </table>
-            <p style="color:#6B7280;font-size:13px">For your safety, change it after you log in.
-               If you didn't ask for this, tell your school admin.</p>
+            <p style="color:#6B7280;font-size:13px">Keep this password private. If you need a new one,
+               or you didn't expect this email, contact your school admin.</p>
           </div>
         </div>
         """;

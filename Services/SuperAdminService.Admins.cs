@@ -61,9 +61,13 @@ public partial class SuperAdminService
 
         if (error != null) return SuperAdminResult.Fail(error);
 
+        var (emailSent, emailError) = await EmailNewPasswordAsync(admin, request.NewPassword);
+
         return SuperAdminResult.Ok(new
         {
             message = "School admin updated successfully.",
+            emailSent,
+            emailError,
             admin = new
             {
                 id = admin.Id,
